@@ -10,6 +10,6 @@ import net.minecraft.util.Identifier;
 
 public class MeteorIdentifier extends Identifier {
     public MeteorIdentifier(String path) {
-        super(MeteorClient.MOD_ID, path);
+        super(MeteorClient.RESOURCE_NAMESPACE, path);
     }
 }
