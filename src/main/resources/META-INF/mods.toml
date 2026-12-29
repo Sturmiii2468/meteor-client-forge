@@ -1,7 +1,7 @@
 modLoader="javafml"
 loaderVersion="[${loader_version},)"
 license="GPL-3.0"
-issueTrackerURL="https://github.com/Sturmiii2468/meteor-client-neoforge/issues"
+issueTrackerURL="https://github.com/Sturmiii2468/meteor-client-forge/issues"
 
 [[mods]]
 modId="meteor_client"
@@ -28,7 +28,7 @@ ordering="NONE"
 side="CLIENT"
 
 [[dependencies.meteor_client]]
-modId="baritone"
+modId="baritoe"
 mandatory=true
 versionRange="[1.10.1,)"
 ordering="AFTER"
