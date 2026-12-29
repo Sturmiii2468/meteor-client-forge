@@ -1,16 +1,19 @@
 plugins {
-    id "fabric-loom" version "1.2-SNAPSHOT"
+    id "dev.architectury.loom" version "1.6.422"
     id "maven-publish"
-    id "com.github.johnrengelman.shadow" version "7.1.2"
+    id "com.github.johnrengelman.shadow" version "8.1.1"
 }
 
 sourceCompatibility = targetCompatibility = JavaVersion.VERSION_17
 
-archivesBaseName = project.archives_base_name
+base { archivesName = project.archives_base_name }
 version = project.mod_version + (project.hasProperty("devbuild") ? ("-" + project.findProperty("devbuild")) : "")
 group = project.maven_group
 
 repositories {
+    maven { url = 'https://maven.minecraftforge.net/' }
+    maven { url = 'https://maven.architectury.dev/' }
+    maven { url = 'https://maven.fabricmc.net/' }
     maven {
         name = "meteor-maven"
         url = "https://maven.meteordev.org/releases"
@@ -42,25 +45,19 @@ configurations {
     // include libraries
     implementation.extendsFrom(library)
     shadow.extendsFrom(library)
+    runtimeOnly.extendsFrom(library)
+    forgeRuntimeLibrary.extendsFrom(library)
 }
 
 dependencies {
-    // Fabric
+    // Minecraft / Forge. Keep the upstream Yarn sources and remap for Forge.
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    modInclude fabricApi.module("fabric-resource-loader-v0", project.fapi_version)
+    forge "net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}"
 
-    // Compat fixes
-    modCompileOnly fabricApi.module("fabric-renderer-indigo", project.fapi_version)
-    modCompileOnly("maven.modrinth:sodium:${project.sodium_version}") { transitive = false }
-    modCompileOnly("maven.modrinth:lithium:${project.lithium_version}") { transitive = false }
-    modCompileOnly("maven.modrinth:iris:${project.iris_version}") { transitive = false }
-    //modCompileOnly("io.vram:canvas-fabric-mc119:1.0.+") { transitive = false } // TODO: 1.19.3
-    modCompileOnly("maven.modrinth:indium:${project.indium_version}") { transitive = false }
-
-    // Baritone (https://github.com/MeteorDevelopment/baritone)
-    modInclude "baritone:fabric:${project.minecraft_version}-SNAPSHOT"
+    // Meteor 0.5.4 directly uses Baritone classes. Use the unobfuscated Forge
+    // release in development and install it as a separate mod at runtime.
+    modImplementation files("libs/baritone-unoptimized-forge-1.10.1.jar")
 
     // Libraries
     library "meteordevelopment:orbit:${project.orbit_version}"
@@ -69,15 +66,33 @@ dependencies {
     library "org.reflections:reflections:${project.reflections_version}"
     library("io.netty:netty-handler-proxy:${project.netty_version}") { transitive = false }
     library("io.netty:netty-codec-socks:${project.netty_version}") { transitive = false }
-    library "com.github.LlamaLad7.MixinExtras:mixinextras-fabric:${project.mixin_extras_version}"
-    annotationProcessor "com.github.LlamaLad7.MixinExtras:mixinextras-fabric:${project.mixin_extras_version}"
+    compileOnly "io.github.llamalad7:mixinextras-common:${project.mixin_extras_version}"
+    annotationProcessor "io.github.llamalad7:mixinextras-common:${project.mixin_extras_version}"
+    include implementation("io.github.llamalad7:mixinextras-forge:${project.mixin_extras_version}")
+    annotationProcessor "org.spongepowered:mixin:0.8.5:processor"
 
     // Launch sub project
     shadow project(":launch")
 }
 
+// These Fabric-only integrations will be replaced by Forge adapters.
+sourceSets.main.java.exclude("meteordevelopment/meteorclient/asm/**")
+["indigo", "indium", "sodium", "canvas", "lithium"].each { compat ->
+    sourceSets.main.java.exclude("meteordevelopment/meteorclient/mixin/${compat}/**")
+}
+
 loom {
     accessWidenerPath = file("src/main/resources/meteor-client.accesswidener")
+    forge {
+        convertAccessWideners = true
+        mixinConfigs = ["meteor-client.mixins.json", "meteor-client-baritone.mixins.json"]
+    }
+    mixin.defaultRefmapName = "meteor-client.refmap.json"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+    options.release = 17
 }
 
 afterEvaluate {
@@ -88,6 +103,7 @@ afterEvaluate {
 
 shadowJar {
     configurations = [project.configurations.shadow]
+    exclude "javax/annotation/**"
 
     dependencies {
         exclude {
@@ -97,10 +113,12 @@ shadowJar {
 }
 
 processResources {
-    filesMatching("fabric.mod.json") {
+    exclude "fabric.mod.json"
+    filesMatching("META-INF/mods.toml") {
         expand "version": project.version,
             "devbuild": project.findProperty("devbuild") ?: "",
-            "commit": project.findProperty("commit") ?: ""
+            "commit": project.findProperty("commit") ?: "",
+            "loader_version": project.loader_version
     }
 }
 
@@ -108,7 +126,8 @@ jar {
     from "LICENSE"
 
     manifest {
-        attributes("Main-Class": "meteordevelopment.meteorclient.Main")
+        attributes("Main-Class": "meteordevelopment.meteorclient.Main",
+            "MixinConfigs": "meteor-client.mixins.json,meteor-client-baritone.mixins.json")
     }
 }
 
@@ -122,12 +141,13 @@ javadoc {
     options.encoding = "UTF-8"
 }
 
-task sourcesJar(type: Jar, dependsOn: classes) {
+tasks.register("sourcesJar", Jar) {
+    dependsOn classes
     archiveClassifier.set("sources")
     from sourceSets.main.allSource
 }
 
-task javadocJar(type: Jar) {
+tasks.register("javadocJar", Jar) {
     archiveClassifier.set("javadoc")
     from javadoc
 }
