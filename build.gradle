@@ -57,7 +57,11 @@ dependencies {
 
     // Meteor 0.5.4 directly uses Baritone classes. Use the unobfuscated Forge
     // release in development and install it as a separate mod at runtime.
-    modImplementation files("libs/baritone-unoptimized-forge-1.10.1.jar")
+    def baritoneJar = file("libs/baritone-unoptimized-forge-1.10.1.jar")
+    if (!baritoneJar.isFile()) {
+        throw new GradleException("Missing " + baritoneJar + ". See docs/forge-port.md for the required Baritone 1.10.1 Forge download.")
+    }
+    modImplementation files(baritoneJar)
 
     // Libraries
     library "meteordevelopment:orbit:${project.orbit_version}"
