@@ -20,8 +20,40 @@ import java.util.stream.Collectors;
 public class ReflectInit {
     private static final List<Reflections> reflections = new ArrayList<>();
 
+    // Forge's mod filesystem is not always enumerable by Reflections.
+    // Register the exact upstream 0.5.4 core initializer classes explicitly.
+    private static final List<Class<?>> CORE = List.of(
+        meteordevelopment.meteorclient.renderer.GL.class,
+        meteordevelopment.meteorclient.renderer.Shaders.class,
+        meteordevelopment.meteorclient.renderer.Fonts.class,
+        meteordevelopment.meteorclient.renderer.PostProcessRenderer.class,
+        meteordevelopment.meteorclient.renderer.Renderer2D.class,
+        meteordevelopment.meteorclient.gui.GuiThemes.class,
+        meteordevelopment.meteorclient.gui.renderer.GuiRenderer.class,
+        meteordevelopment.meteorclient.gui.tabs.Tabs.class,
+        meteordevelopment.meteorclient.commands.Commands.class,
+        meteordevelopment.meteorclient.utils.Utils.class,
+        meteordevelopment.meteorclient.utils.render.postprocess.ChamsShader.class,
+        meteordevelopment.meteorclient.utils.render.postprocess.PostProcessShaders.class,
+        meteordevelopment.meteorclient.utils.render.color.RainbowColors.class,
+        meteordevelopment.meteorclient.utils.render.RenderUtils.class,
+        meteordevelopment.meteorclient.utils.render.PlayerHeadUtils.class,
+        meteordevelopment.meteorclient.utils.misc.MeteorStarscript.class,
+        meteordevelopment.meteorclient.utils.misc.FakeClientPlayer.class,
+        meteordevelopment.meteorclient.utils.misc.CPSUtils.class,
+        meteordevelopment.meteorclient.utils.misc.Names.class,
+        meteordevelopment.meteorclient.utils.world.BlockIterator.class,
+        meteordevelopment.meteorclient.utils.world.BlockUtils.class,
+        meteordevelopment.meteorclient.utils.player.ChatUtils.class,
+        meteordevelopment.meteorclient.utils.player.DamageUtils.class,
+        meteordevelopment.meteorclient.utils.player.Rotations.class,
+        meteordevelopment.meteorclient.utils.player.EChestMemory.class,
+        meteordevelopment.meteorclient.utils.network.Capes.class,
+        meteordevelopment.meteorclient.utils.network.MeteorExecutor.class
+    );
+
     public static void registerPackages() {
-        add(MeteorClient.ADDON);
+        reflections.clear();
 
         for (MeteorAddon addon : AddonManager.ADDONS) {
             try {
@@ -39,16 +71,21 @@ public class ReflectInit {
     }
 
     public static void init(Class<? extends Annotation> annotation) {
-        for (Reflections reflection : reflections) {
-            Set<Method> initTasks = reflection.getMethodsAnnotatedWith(annotation);
-            if (initTasks == null) return;
-
-            Map<Class<?>, List<Method>> byClass = initTasks.stream().collect(Collectors.groupingBy(Method::getDeclaringClass));
-            Set<Method> left = new HashSet<>(initTasks);
-
-            for (Method m; (m = left.stream().findAny().orElse(null)) != null;) {
-                reflectInit(m, annotation, left, byClass);
+        Set<Method> initTasks = new LinkedHashSet<>();
+        for (Class<?> coreClass : CORE) {
+            for (Method method : coreClass.getDeclaredMethods()) {
+                if (method.isAnnotationPresent(annotation)) initTasks.add(method);
             }
+        }
+        for (Reflections reflection : reflections) {
+            Set<Method> methods = reflection.getMethodsAnnotatedWith(annotation);
+            if (methods != null) initTasks.addAll(methods);
+        }
+
+        Map<Class<?>, List<Method>> byClass = initTasks.stream().collect(Collectors.groupingBy(Method::getDeclaringClass));
+        Set<Method> left = new LinkedHashSet<>(initTasks);
+        for (Method m; (m = left.stream().findFirst().orElse(null)) != null;) {
+            reflectInit(m, annotation, left, byClass);
         }
     }
 
@@ -66,7 +103,7 @@ public class ReflectInit {
         try {
             task.invoke(null);
         } catch (IllegalAccessException | InvocationTargetException e) {
-            e.printStackTrace();
+            throw new IllegalStateException("Failed to initialize " + task, e);
         } catch (NullPointerException e) {
             throw new RuntimeException("Method \"%s\" using Init annotations from non-static context".formatted(task.getName()), e);
         }
