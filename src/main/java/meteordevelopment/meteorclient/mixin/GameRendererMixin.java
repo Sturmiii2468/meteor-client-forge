@@ -6,9 +6,11 @@
 package meteordevelopment.meteorclient.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mojang.blaze3d.systems.RenderSystem;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
+import meteordevelopment.meteorclient.events.render.GetFovEvent;
 import meteordevelopment.meteorclient.events.render.RenderAfterWorldEvent;
 import meteordevelopment.meteorclient.mixininterface.IVec3d;
 import meteordevelopment.meteorclient.renderer.Renderer3D;
@@ -70,6 +72,12 @@ public abstract class GameRendererMixin {
 
         RenderSystem.applyModelViewMatrix();
         client.getProfiler().pop();
+    }
+
+    // Forge cannot use Meteor's Fabric-specific ASM transformer.
+    @ModifyReturnValue(method = "getFov", at = @At("RETURN"))
+    private double meteor$onGetFov(double original) {
+        return MeteorClient.EVENT_BUS.post(GetFovEvent.get(original)).fov;
     }
 
     @Inject(method = "renderWorld", at = @At("TAIL"))
