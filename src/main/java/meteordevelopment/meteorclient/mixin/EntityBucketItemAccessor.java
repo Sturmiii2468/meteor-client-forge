@@ -10,8 +10,15 @@ import net.minecraft.item.EntityBucketItem;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
+import java.util.function.Supplier;
+
 @Mixin(EntityBucketItem.class)
 public interface EntityBucketItemAccessor {
-    @Accessor("entityType")
-    EntityType<?> getEntityType();
+    // Forge replaces the vanilla entityType field with a registry supplier.
+    @Accessor(value = "entityTypeSupplier", remap = false)
+    Supplier<? extends EntityType<?>> meteor$getEntityTypeSupplier();
+
+    default EntityType<?> getEntityType() {
+        return meteor$getEntityTypeSupplier().get();
+    }
 }
