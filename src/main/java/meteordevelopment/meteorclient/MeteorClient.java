@@ -31,9 +31,8 @@ import meteordevelopment.orbit.EventBus;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
 import meteordevelopment.orbit.IEventBus;
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.loader.api.metadata.ModMetadata;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.loading.FMLPaths;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ChatScreen;
 import org.slf4j.Logger;
@@ -42,9 +41,10 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.lang.invoke.MethodHandles;
 
-public class MeteorClient implements ClientModInitializer {
-    public static final String MOD_ID = "meteor-client";
-    public static final ModMetadata MOD_META;
+@Mod(MeteorClient.MOD_ID)
+public class MeteorClient {
+    public static final String MOD_ID = "meteor_client";
+    public static final String RESOURCE_NAMESPACE = "meteor-client";
     public static final String NAME;
     public static final  Version VERSION;
     public static final  String DEV_BUILD;
@@ -54,31 +54,32 @@ public class MeteorClient implements ClientModInitializer {
 
     public static MinecraftClient mc;
     public static final IEventBus EVENT_BUS = new EventBus();
-    public static final File FOLDER = FabricLoader.getInstance().getGameDir().resolve(MOD_ID).toFile();
+    public static final File FOLDER = FMLPaths.GAMEDIR.get().resolve(RESOURCE_NAMESPACE).toFile();
     public static final Logger LOG;
 
     static {
-        MOD_META = FabricLoader.getInstance().getModContainer(MOD_ID).orElseThrow().getMetadata();
-
-        NAME = MOD_META.getName();
+        NAME = "Meteor Client";
         LOG = LoggerFactory.getLogger(NAME);
 
-        String versionString = MOD_META.getVersion().getFriendlyString();
+        String versionString = System.getProperty("meteor.version", "0.5.4");
         if (versionString.contains("-")) versionString = versionString.split("-")[0];
 
         // When building and running through IntelliJ and not Gradle it doesn't replace the version so just use a dummy
         if (versionString.equals("${version}")) versionString = "0.0.0";
 
         VERSION = new Version(versionString);
-        DEV_BUILD = MOD_META.getCustomValue(MeteorClient.MOD_ID + ":devbuild").getAsString();
+        DEV_BUILD = System.getProperty("meteor.devbuild", "");
     }
 
-    @Override
+    private boolean initialized;
+
+    public MeteorClient() {
+        INSTANCE = this;
+    }
+
     public void onInitializeClient() {
-        if (INSTANCE == null) {
-            INSTANCE = this;
-            return;
-        }
+        if (initialized) return;
+        initialized = true;
 
         LOG.info("Initializing {}", NAME);
 
