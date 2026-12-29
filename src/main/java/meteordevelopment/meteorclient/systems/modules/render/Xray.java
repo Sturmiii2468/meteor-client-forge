@@ -17,7 +17,6 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.world.BlockUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.irisshaders.iris.api.v0.IrisApi;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -69,6 +68,15 @@ public class Xray extends Module {
     }
 
     @Override
+    public void toggle() {
+        if (!isActive() && (MixinPlugin.isSodiumPresent || MixinPlugin.isIrisPresent)) {
+            if (mc.world != null) warning("Forge renderer compatibility is not implemented yet.");
+            return;
+        }
+        super.toggle();
+    }
+
+    @Override
     public void onActivate() {
         mc.worldRenderer.reload();
     }
@@ -80,8 +88,8 @@ public class Xray extends Module {
 
     @Override
     public WWidget getWidget(GuiTheme theme) {
-        if (MixinPlugin.isSodiumPresent) return theme.label("Warning: Due to Sodium in use, opacity is overridden to 0.");
-        if (MixinPlugin.isIrisPresent && IrisApi.getInstance().isShaderPackInUse()) return theme.label("Warning: Due to shaders in use, opacity is overridden to 0.");
+        if (MixinPlugin.isSodiumPresent) return theme.label("Embeddium/Rubidium rendering support is pending.");
+        if (MixinPlugin.isIrisPresent) return theme.label("Oculus rendering support is pending.");
 
         return null;
     }
