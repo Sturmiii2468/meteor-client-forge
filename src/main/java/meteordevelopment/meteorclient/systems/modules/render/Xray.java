@@ -128,7 +128,7 @@ public class Xray extends Module {
         Xray xray = Modules.get().get(Xray.class);
 
         if (wallHack.isActive() && wallHack.blocks.get().contains(state.getBlock())) {
-            if (MixinPlugin.isSodiumPresent || (MixinPlugin.isIrisPresent && IrisApi.getInstance().isShaderPackInUse())) return 0;
+            if (MixinPlugin.isSodiumPresent || MixinPlugin.isIrisPresent) return 0;
 
             int alpha;
 
@@ -138,7 +138,7 @@ public class Xray extends Module {
             return alpha;
         }
         else if (xray.isActive() && !wallHack.isActive() && xray.isBlocked(state.getBlock(), pos)) {
-            return (MixinPlugin.isSodiumPresent || (MixinPlugin.isIrisPresent && IrisApi.getInstance().isShaderPackInUse())) ? 0 : xray.opacity.get();
+            return (MixinPlugin.isSodiumPresent || MixinPlugin.isIrisPresent) ? 0 : xray.opacity.get();
         }
 
         return -1;
